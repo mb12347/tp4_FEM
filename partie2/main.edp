@@ -140,9 +140,9 @@ for (int it = 0; it < nmax; it++) {
             real[int] bpsi = bPsi(0, Wh);
             psi[] = Apsi^-1 * bpsi;
 
-            plot([u1, u2], coef = 0.1, value = true, cmm = "Vitesse t = " + t, ps = "figures/vitesse_Re" + Re + "_t" + t + "_couplee.eps");
-            plot(p, fill = true, value = true, cmm = "Pression t = " + t,  ps = "figures/pression_Re" + Re + "_t" + t  +"_couplee.eps");
-            plot(psi, nbiso = 30, value = true, cmm = "Lignes de courant t = " + t,  ps = "figures/lc_Re" + Re + "_t" + t + "_couplee.eps");
+            plot([u1, u2], coef = 0.1, value = true, cmm = "Vitesse t = " + t, ps = "figures/vitesse_Re" + Re + "_t" + t + "_CT.eps");
+            plot(p, fill = true, value = true, cmm = "Pression t = " + t,  ps = "figures/pression_Re" + Re + "_t" + t  +"_CT.eps");
+            plot(psi, nbiso = 30, value = true, cmm = "Lignes de courant t = " + t,  ps = "figures/lc_Re" + Re + "_t" + t + "_CT.eps");
         }
     }
 
