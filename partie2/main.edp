@@ -99,7 +99,6 @@ divU[0] = 0.; divUh[0] = 0.;
 matrix Ap = aStep2(Qh, Qh, solver = sparsesolver);   // factorisée une seule fois
 matrix Apsi = aPsi(Wh, Wh, solver = sparsesolver);
 
-real t;
 real cpu = clock();
 int nit = nmax;
 
@@ -120,7 +119,7 @@ for (int it = 0; it < nmax; it++) {
     [u1, u2] = [uh1 - dt*dx(p), uh2 - dt*dy(p)];
 
     // --- Énergie et divergence ---
-    t = (it+1) * dt;
+    real t = (it+1) * dt;
     tt[it+1] = t;
     EE[it+1] = 0.5 * int2d(Th)(u1^2 + u2^2);
     divUh[it+1] = sqrt(int2d(Th)((dx(uh1) + dy(uh2))^2));
@@ -140,9 +139,9 @@ for (int it = 0; it < nmax; it++) {
             real[int] bpsi = bPsi(0, Wh);
             psi[] = Apsi^-1 * bpsi;
 
-            plot([u1, u2], coef = 0.1, value = true, cmm = "Vitesse t = " + t, ps = "figures/vitesse_Re" + Re + "_t" + t + "_couplee.eps");
-            plot(p, fill = true, value = true, cmm = "Pression t = " + t,  ps = "figures/pression_Re" + Re + "_t" + t  +"_couplee.eps");
-            plot(psi, nbiso = 30, value = true, cmm = "Lignes de courant t = " + t,  ps = "figures/lc_Re" + Re + "_t" + t + "_couplee.eps");
+            plot([u1, u2], coef = 0.1, value = true, wait = true, cmm = "Vitesse t = " + t);
+            plot(p, fill = true, value = true, wait = true, cmm = "Pression t = " + t);
+            plot(psi, nbiso = 30, value = true, wait = true, cmm = "Lignes de courant t = " + t);
         }
     }
 
@@ -168,9 +167,9 @@ divU.resize(nit+1); divUh.resize(nit+1);
 real[int] bpsi = bPsi(0, Wh);
 psi[] = Apsi^-1 * bpsi;
 
-plot([u1, u2], coef = 0.1, value = true, cmm = "Vitesse t = " + t, ps = "figures/vitesse_Re" + Re + "_t" + t + "_couplee.eps");
-plot(p, fill = true, value = true, cmm = "Pression t = " + t,  ps = "figures/pression_Re" + Re + "_t" + t  +"_couplee.eps");
-plot(psi, nbiso = 30, value = true, cmm = "Lignes de courant t = " + t,  ps = "figures/lc_Re" + Re + "_t" + t + "_couplee.eps");
+plot([u1, u2], value = true, coef = 0.1, wait = true, cmm = "Vitesse finale");
+plot(p, fill = true, value = true, wait = true, cmm = "Pression finale");
+plot(psi, nbiso = 30, value = true, wait = true, cmm = "Lignes de courant finales");
 
 cout << "||div u^{n+1/2}||_L2 final = " << divUh[nit] << endl;
 cout << "||div u^{n+1}||_L2 final   = " << divU[nit] << endl;
