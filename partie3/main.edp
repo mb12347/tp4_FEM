@@ -1,9 +1,4 @@
-// =====================================================================
-// TP4 - Approche semi-implicite
-// =====================================================================
 include "getARGV.idp"
-
-
 
 // =====================================================================
 // Paramètres
@@ -16,7 +11,8 @@ int nmax = getARGV("-nmax", 2000);
 real tol = 1e-6;                    // critère d'état stationnaire
 real eps = 1e-10;                   // régularisation (pression définie à une constante près)
 
-int nprint = 200;                   // fréquence d'affichage console
+int nprint = 200;
+real[int] tplot = [1., 5.];         // instants affichés
 
 string suffixe = "_Re" + Re + "_n" + n + "_dt" + dt;
 
@@ -27,10 +23,12 @@ string suffixe = "_Re" + Re + "_n" + n + "_dt" + dt;
 mesh Th = square(n, n);
 
 fespace Wh(Th, [P2, P2, P1]);
-
+fespace Ph(Th, P2);
 
 Wh [u1, u2, p] = [0, 0, 0];
 Wh [u1old, u2old, pold] = [0, 0, 0];
+Ph psi;
+
 // =====================================================================
 // Formulation variationnelle
 // =====================================================================
@@ -50,13 +48,27 @@ varf b([u1, u2, p], [v1, v2, q]) = int2d(Th)(
     + on(3, u1 = 1, u2 = 0);
 
 // =====================================================================
-// Formulation variationnelle
+// Fonction de courant
+// =====================================================================
+varf aPsi(psi, phi) = int2d(Th)(
+    dx(psi)*dx(phi) + dy(psi)*dy(phi))
+    + on(1, 2, 3, 4, psi = 0);
+
+varf bPsi(psi, phi) = int2d(Th)(
+    (dx(u2) - dy(u1)) * phi)
+    + on(1, 2, 3, 4, psi = 0);
+
+
+// =====================================================================
+// Résolution
 // =====================================================================
 real[int] tt(nmax+1), EE(nmax+1), divU(nmax+1);
 
 int nit = nmax;
-real cpu = clock();
+matrix Apsi = aPsi(Ph, Ph, solver = sparsesolver);
+real t;
 
+real cpu = clock();
 for(int it = 0; it < nmax; ++it)
 {
     u1old[] = u1[];
@@ -66,24 +78,49 @@ for(int it = 0; it < nmax; ++it)
     u1[] = A^-1 * rhs;  
 
     // --- Post-traitement ---
-    real t = (it+1) * dt;
+    t = (it+1) * dt;
     tt[it+1] = t;
     EE[it+1] = 0.5 * int2d(Th)(u1^2 + u2^2);                      
     divU[it+1] = sqrt(int2d(Th)((dx(u1) + dy(u2))^2));           // div(u^n+1)
 
     real du = sqrt(int2d(Th)((u1 - u1old)^2 + (u2 - u2old)^2));
 
-    // // --- Critère d'état stationnaire ---
-    // if (du < tol) {
-    //     nit = it + 1;
-    //     cout << "Etat stationnaire atteint : it = " << nit << ", t = " << t << endl;
-    //     break;
-    // }
+    for (int k = 0; k < tplot.n; k++) {
+        if (abs(t - tplot[k]) < dt/2) {
+            real[int] bpsi = bPsi(0, Ph);
+            psi[] = Apsi^-1 * bpsi;
+
+            plot([u1, u2], coef = 0.1, value = true, cmm = "Vitesse t = " + t, ps = "figures/vitesse_Re" + Re + "_t" + t + "_couplee.eps");
+            plot(p, fill = true, value = true, cmm = "Pression t = " + t,  ps = "figures/pression_Re" + Re + "_t" + t  +"_couplee.eps");
+            plot(psi, nbiso = 30, value = true, cmm = "Lignes de courant t = " + t,  ps = "figures/lc_Re" + Re + "_t" + t + "_couplee.eps");
+        }
+    }
+
+    // --- Critère d'état stationnaire ---
+    if (du < tol) {
+        nit = it + 1;
+        break;
+    }
 }
+cout << "Etat stationnaire atteint : it = " << nit << ", t = " << t << endl;
 
 
 cpu = clock() - cpu;
 cout << "Temps de calcul : " << cpu << " s" << endl;
+
+// =====================================================================
+// Résultats finaux
+// =====================================================================
+
+real[int] bpsi = bPsi(0, Ph);
+psi[] = Apsi^-1 * bpsi;
+
+plot([u1, u2], coef = 0.1, value = true, cmm = "Vitesse t = " + t, ps = "figures/vitesse_Re" + Re + "_t" + t + "_couplee.eps");
+plot(p, fill = true, value = true, cmm = "Pression t = " + t,  ps = "figures/pression_Re" + Re + "_t" + t  +"_couplee.eps");
+plot(psi, nbiso = 30, value = true, cmm = "Lignes de courant t = " + t,  ps = "figures/lc_Re" + Re + "_t" + t + "_couplee.eps");
+
+cout << "||div u^{n+1}||_L2 final   = " << divU[nit] << endl;
+cout << "min psi = " << psi[].min << endl;
 
 // =====================================================================
 // Sauvegarde dans des fichiers 
