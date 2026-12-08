@@ -98,8 +98,8 @@ divU[0] = 0.; divUh[0] = 0.;
 
 matrix Ap = aStep2(Qh, Qh, solver = sparsesolver);   // factorisée une seule fois
 matrix Apsi = aPsi(Wh, Wh, solver = sparsesolver);
-
 real t;
+
 real cpu = clock();
 int nit = nmax;
 
@@ -168,9 +168,9 @@ divU.resize(nit+1); divUh.resize(nit+1);
 real[int] bpsi = bPsi(0, Wh);
 psi[] = Apsi^-1 * bpsi;
 
-plot([u1, u2], coef = 0.1, value = true, cmm = "Vitesse t = " + t, ps = "figures/vitesse_Re" + Re + "_t" + t + "_couplee.eps");
-plot(p, fill = true, value = true, cmm = "Pression t = " + t,  ps = "figures/pression_Re" + Re + "_t" + t  +"_couplee.eps");
-plot(psi, nbiso = 30, value = true, cmm = "Lignes de courant t = " + t,  ps = "figures/lc_Re" + Re + "_t" + t + "_couplee.eps");
+plot([u1, u2], coef = 0.1, value = true, cmm = "Vitesse t = " + t, ps = "figures/vitesse_Re" + Re + "_t" + t + "_CT.eps");
+plot(p, fill = true, value = true, cmm = "Pression t = " + t,  ps = "figures/pression_Re" + Re + "_t" + t  +"_CT.eps");
+plot(psi, nbiso = 30, value = true, cmm = "Lignes de courant t = " + t,  ps = "figures/lc_Re" + Re + "_t" + t + "_CT.eps");
 
 cout << "||div u^{n+1/2}||_L2 final = " << divUh[nit] << endl;
 cout << "||div u^{n+1}||_L2 final   = " << divU[nit] << endl;
