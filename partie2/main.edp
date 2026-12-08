@@ -136,31 +136,31 @@ for (int it = 0; it < nmax; it++) {
 
     real du = sqrt(int2d(Th)((u1 - u1old)^2 + (u2 - u2old)^2));
 
-    if ((it+1) % nprint == 0)
-        cout << "it = " << it+1 << "  t = " << t
-             << "  E = " << EE[it+1]
-             << "  ||div u|| = " << divU[it+1]
-             << "  ||u^{n+1}-u^n|| = " << du << endl;
+    // if ((it+1) % nprint == 0)
+    //     cout << "it = " << it+1 << "  t = " << t
+    //          << "  E = " << EE[it+1]
+    //          << "  ||div u|| = " << divU[it+1]
+    //          << "  ||u^{n+1}-u^n|| = " << du << endl;
 
-    // --- Visualisation aux instants tplot (Q3) ---
-    for (int k = 0; k < tplot.n; k++) {
-        if (abs(t - tplot[k]) < dt/2) {
-            real[int] bpsi = bPsi(0, Wh);
-            psi[] = Apsi^-1 * bpsi;
+    // // --- Visualisation aux instants tplot (Q3) ---
+    // for (int k = 0; k < tplot.n; k++) {
+    //     if (abs(t - tplot[k]) < dt/2) {
+    //         real[int] bpsi = bPsi(0, Wh);
+    //         psi[] = Apsi^-1 * bpsi;
 
-            // Pause (Entrée) après chaque figure
-            plot([u1, u2], coef = 0.1, value = true, wait = true, cmm = "Vitesse t = " + t);
-            plot(p, fill = true, value = true, wait = true, cmm = "Pression t = " + t);
-            plot(psi, nbiso = 30, value = true, wait = true, cmm = "Lignes de courant t = " + t);
-        }
-    }
+    //         // Pause (Entrée) après chaque figure
+    //         plot([u1, u2], coef = 0.1, value = true, wait = true, cmm = "Vitesse t = " + t);
+    //         plot(p, fill = true, value = true, wait = true, cmm = "Pression t = " + t);
+    //         plot(psi, nbiso = 30, value = true, wait = true, cmm = "Lignes de courant t = " + t);
+    //     }
+    // }
 
-    // --- Critère d'état stationnaire ---
-    if (du < tol) {
-        nit = it + 1;
-        cout << "Etat stationnaire atteint : it = " << nit << ", t = " << t << endl;
-        break;
-    }
+    // // --- Critère d'état stationnaire ---
+    // if (du < tol) {
+    //     nit = it + 1;
+    //     cout << "Etat stationnaire atteint : it = " << nit << ", t = " << t << endl;
+    //     break;
+    // }
 }
 
 cpu = clock() - cpu;

@@ -1,0 +1,109 @@
+// =====================================================================
+// TP4 - Approche semi-implicite
+// =====================================================================
+include "getARGV.idp"
+
+
+
+// =====================================================================
+// Paramètres
+// =====================================================================
+real Re = getARGV("-Re", 100.);
+real nu = 1./Re;
+real dt = getARGV("-dt", 0.01);
+int n = getARGV("-n", 32);          // nombre de mailles par côté
+int nmax = getARGV("-nmax", 2000);
+real tol = 1e-6;                    // critère d'état stationnaire
+real eps = 1e-10;                   // régularisation (pression définie à une constante près)
+
+int nprint = 200;                   // fréquence d'affichage console
+
+string suffixe = "_Re" + Re + "_n" + n + "_dt" + dt;
+
+
+// =====================================================================
+// Maillage et espaces éléments finis
+// =====================================================================
+mesh Th = square(n, n);
+
+fespace Wh(Th, [P2, P2, P1]);
+
+
+Wh [u1, u2, p] = [0, 0, 0];
+Wh [u1old, u2old, pold] = [0, 0, 0];
+// =====================================================================
+// Formulation variationnelle
+// =====================================================================
+varf a([u1, u2, p], [v1, v2, q]) = int2d(Th)(
+    (u1 * v1 + u2 * v2) / dt 
+    + (u1old * dx(u1) + u2old * dy(u1)) * v1 + (u1old * dx(u2) + u2old * dy(u2)) * v2 
+    + nu * (dx(u1)*dx(v1) + dy(u1) * dy(v1) + dx(u2) * dx(v2) + dy(u2) * dy(v2))
+    + (dx(p) * v1 + dy(p) * v2)
+    + q * (dx(u1) + dy(u2))
+    - eps * p * q)
+    + on(1, 2, 4, u1 = 0, u2 = 0)
+    + on(3, u1 = 1, u2 = 0);
+
+varf b([u1, u2, p], [v1, v2, q]) = int2d(Th)(
+    (u1old * v1 + u2old * v2) / dt)
+    + on(1, 2, 4, u1 = 0, u2 = 0)
+    + on(3, u1 = 1, u2 = 0);
+
+// =====================================================================
+// Formulation variationnelle
+// =====================================================================
+real[int] tt(nmax+1), EE(nmax+1), divU(nmax+1);
+
+int nit = nmax;
+real cpu = clock();
+
+for(int it = 0; it < nmax; ++it)
+{
+    u1old[] = u1[];
+    matrix A = a(Wh, Wh, solver = UMFPACK);
+    real[int] rhs = b(0, Wh);
+
+    u1[] = A^-1 * rhs;  
+
+    // --- Post-traitement ---
+    real t = (it+1) * dt;
+    tt[it+1] = t;
+    EE[it+1] = 0.5 * int2d(Th)(u1^2 + u2^2);                      
+    divU[it+1] = sqrt(int2d(Th)((dx(u1) + dy(u2))^2));           // div(u^n+1)
+
+    real du = sqrt(int2d(Th)((u1 - u1old)^2 + (u2 - u2old)^2));
+
+    // // --- Critère d'état stationnaire ---
+    // if (du < tol) {
+    //     nit = it + 1;
+    //     cout << "Etat stationnaire atteint : it = " << nit << ", t = " << t << endl;
+    //     break;
+    // }
+}
+
+
+cpu = clock() - cpu;
+cout << "Temps de calcul : " << cpu << " s" << endl;
+
+// =====================================================================
+// Sauvegarde dans des fichiers 
+// =====================================================================
+
+// Historique : t, E(t), ||div u^{n+1/2}||, ||div u^{n+1}||
+{
+    ofstream f("historique" + suffixe + ".txt");
+    for (int k = 0; k <= nit; k++)
+        f << tt[k] << " " << EE[k] << " " << divU[k] << endl;
+}
+
+// Profils sur les axes médians (comparaison avec Ghia et al. 1982)
+{
+    int np = 129;
+    ofstream fu("profil_u1_x05" + suffixe + ".txt");   // u1(0.5, y)
+    ofstream fv("profil_u2_y05" + suffixe + ".txt");   // u2(x, 0.5)
+    for (int k = 0; k < np; k++) {
+        real s = k / real(np - 1);
+        fu << s << " " << u1(0.5, s) << endl;
+        fv << s << " " << u2(s, 0.5) << endl;
+    }
+}
