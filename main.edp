@@ -1,10 +1,3 @@
-// =====================================================================
-// TP4 - Méthode de projection de Chorin-Temam
-// Cavité entraînée (lid-driven cavity) sur Omega = (0,1)x(0,1)
-//
-// Utilisation (paramètres modifiables en ligne de commande, Q4) :
-//   FreeFem++ main.edp -Re 100 -n 32 -dt 0.01
-// =====================================================================
 include "getARGV.idp"
 
 // =====================================================================
@@ -13,26 +6,24 @@ include "getARGV.idp"
 real Re = getARGV("-Re", 100.);
 real nu = 1./Re;
 real dt = getARGV("-dt", 0.01);
-int n = getARGV("-n", 32);          // nombre de mailles par côté
+int n = getARGV("-n", 32);
 int nmax = getARGV("-nmax", 2000);
 real tol = 1e-6;                    // critère d'état stationnaire
-real eps = 1e-10;                   // régularisation (pression définie à une constante près)
+real eps = 1e-10;
 
-int nprint = 200;                   // fréquence d'affichage console
-real[int] tplot = [1., 5.];         // instants affichés pendant le régime transitoire (Q3)
+int nprint = 200;
+real[int] tplot = [1., 5.];         // instants affichés
 
 string suffixe = "_Re" + Re + "_n" + n + "_dt" + dt;
 
 // =====================================================================
-// Q1 : Maillage et espaces éléments finis
+// Maillage et espaces éléments finis
 // =====================================================================
-// Labels de square : 1 = bas, 2 = droite, 3 = haut (couvercle), 4 = gauche
 mesh Th = square(n, n);
 
-// Paire de Taylor-Hood P2/P1 (satisfait la condition inf-sup)
 fespace Vh(Th, [P2, P2]);
 fespace Qh(Th, P1);
-fespace Wh(Th, P2);                 // fonction de courant
+fespace Wh(Th, P2);
 fespace Ph(Th, P0);
 
 Ph hT = hTriangle;
@@ -40,10 +31,10 @@ cout << "Maillage : " << Th.nt << " triangles, h max = " << hT[].max << endl;
 cout << "ddl vitesse = " << Vh.ndof << ", ddl pression = " << Qh.ndof << endl;
 
 Vh [u1, u2] = [0, 0];               // u^n (fluide au repos au départ)
-Vh [u1old, u2old];                  // u^n sauvegardé (critère d'arrêt)
-Vh [uh1, uh2];                      // vitesse intermédiaire u^{n+1/2}
+Vh [u1old, u2old];
+Vh [uh1, uh2];                      // vitesse intermédiaire u*
 Qh p;
-Wh psi;                             // fonction de courant
+Wh psi;
 
 
 // =====================================================================
@@ -70,18 +61,18 @@ varf bStep1([uh1, uh2], [v1, v2]) = int2d(Th)(
 // Formes variationnelles pour la pression p
 // =====================================================================
 
-// Matrice : Laplacien (Neumann homogène naturel) + petit terme eps pour fixer la constante
+// Matrice : Laplacien + petit terme eps pour fixer la constante
 varf aStep2(p, q) = int2d(Th)(
     dx(p)*dx(q) + dy(p)*dy(q)
     + eps * p * q );
 
-// Second membre
+// Second membre : -1/dt * div(u*)
 varf bStep2(p, q) = int2d(Th)(
     - 1/dt * (dx(uh1) + dy(uh2)) * q);
 
 
 // =====================================================================
-// Fonction de courant (Q3) 
+// Fonction de courant
 // =====================================================================
 varf aPsi(psi, phi) = int2d(Th)(
     dx(psi)*dx(phi) + dy(psi)*dy(phi))
@@ -93,7 +84,7 @@ varf bPsi(psi, phi) = int2d(Th)(
 
 
 // =====================================================================
-// Grandeurs de post-traitement (Q5, Q6)
+// Post-traitement
 // =====================================================================
 real[int] tt(nmax+1), EE(nmax+1), divU(nmax+1), divUh(nmax+1);
 tt[0] = 0.;
@@ -102,11 +93,11 @@ divU[0] = 0.; divUh[0] = 0.;
 
 
 // =====================================================================
-// Boucle en temps : Chorin-Temam
+// Boucle en temps
 // =====================================================================
 
 matrix Ap = aStep2(Qh, Qh, solver = sparsesolver);   // factorisée une seule fois
-matrix Apsi = aPsi(Wh, Wh, solver = sparsesolver);   // idem
+matrix Apsi = aPsi(Wh, Wh, solver = sparsesolver);
 
 real cpu = clock();
 int nit = nmax;
@@ -114,7 +105,7 @@ int nit = nmax;
 for (int it = 0; it < nmax; it++) {
     u1old[] = u1[];
 
-    // --- Étape 1 : vitesse intermédiaire u^{n+1/2} ---
+    // --- Étape 1 ---
     matrix A = aStep1(Vh, Vh, solver = GMRES, eps = 1e-10);
     real[int] b = bStep1(0, Vh);
     uh1[] = A^-1 * b;        // uh1[] = vecteur complet de [uh1, uh2]
@@ -124,15 +115,15 @@ for (int it = 0; it < nmax; it++) {
     p[] = Ap^-1 * bp;
     p[] -= int2d(Th)(p) / Th.area;   // pression à moyenne nulle
 
-    // --- Étape 3 : correction (projection) ---
+    // --- Étape 3 ---
     [u1, u2] = [uh1 - dt*dx(p), uh2 - dt*dy(p)];
 
-    // --- Post-traitement ---
+    // --- Énergie et divergence ---
     real t = (it+1) * dt;
     tt[it+1] = t;
-    EE[it+1] = 0.5 * int2d(Th)(u1^2 + u2^2);                      // Q6
-    divUh[it+1] = sqrt(int2d(Th)((dx(uh1) + dy(uh2))^2));        // Q5 : div u^{n+1/2}
-    divU[it+1] = sqrt(int2d(Th)((dx(u1) + dy(u2))^2));           // Q5 : div u^{n+1}
+    EE[it+1] = 0.5 * int2d(Th)(u1^2 + u2^2);
+    divUh[it+1] = sqrt(int2d(Th)((dx(uh1) + dy(uh2))^2));
+    divU[it+1] = sqrt(int2d(Th)((dx(u1) + dy(u2))^2));
 
     real du = sqrt(int2d(Th)((u1 - u1old)^2 + (u2 - u2old)^2));
 
@@ -142,20 +133,19 @@ for (int it = 0; it < nmax; it++) {
              << "  ||div u|| = " << divU[it+1]
              << "  ||u^{n+1}-u^n|| = " << du << endl;
 
-    // --- Visualisation aux instants tplot (Q3) ---
+    // --- Affichage ---
     for (int k = 0; k < tplot.n; k++) {
         if (abs(t - tplot[k]) < dt/2) {
             real[int] bpsi = bPsi(0, Wh);
             psi[] = Apsi^-1 * bpsi;
 
-            // Pause (Entrée) après chaque figure
             plot([u1, u2], coef = 0.1, value = true, wait = true, cmm = "Vitesse t = " + t);
             plot(p, fill = true, value = true, wait = true, cmm = "Pression t = " + t);
             plot(psi, nbiso = 30, value = true, wait = true, cmm = "Lignes de courant t = " + t);
         }
     }
 
-    // --- Critère d'état stationnaire ---
+    // --- État stationnaire ---
     if (du < tol) {
         nit = it + 1;
         cout << "Etat stationnaire atteint : it = " << nit << ", t = " << t << endl;
@@ -174,7 +164,6 @@ divU.resize(nit+1); divUh.resize(nit+1);
 // Résultats finaux
 // =====================================================================
 
-// Fonction de courant finale
 real[int] bpsi = bPsi(0, Wh);
 psi[] = Apsi^-1 * bpsi;
 
@@ -182,29 +171,27 @@ plot([u1, u2], value = true, coef = 0.1, wait = true, cmm = "Vitesse finale");
 plot(p, fill = true, value = true, wait = true, cmm = "Pression finale");
 plot(psi, nbiso = 30, value = true, wait = true, cmm = "Lignes de courant finales");
 
-// Energie (Q6) et divergence (Q5) : tracées avec plot.gp (gnuplot)
-
 cout << "||div u^{n+1/2}||_L2 final = " << divUh[nit] << endl;
 cout << "||div u^{n+1}||_L2 final   = " << divU[nit] << endl;
-cout << "min psi = " << psi[].min << " (tourbillon principal)" << endl;
+cout << "min psi = " << psi[].min << endl;
 
 
 // =====================================================================
-// Sauvegarde dans des fichiers (Q4 : comparaison Re / dt / maillage)
+// Sauvegarde
 // =====================================================================
 
-// Historique : t, E(t), ||div u^{n+1/2}||, ||div u^{n+1}||
+// t, E, ||div u*||, ||div u||
 {
     ofstream f("historique" + suffixe + ".txt");
     for (int k = 0; k <= nit; k++)
         f << tt[k] << " " << EE[k] << " " << divUh[k] << " " << divU[k] << endl;
 }
 
-// Profils sur les axes médians (comparaison avec Ghia et al. 1982)
+// Profils de vitesse sur les axes médians
 {
     int np = 129;
-    ofstream fu("profil_u1_x05" + suffixe + ".txt");   // u1(0.5, y)
-    ofstream fv("profil_u2_y05" + suffixe + ".txt");   // u2(x, 0.5)
+    ofstream fu("profil_u1_x05" + suffixe + ".txt");
+    ofstream fv("profil_u2_y05" + suffixe + ".txt");
     for (int k = 0; k < np; k++) {
         real s = k / real(np - 1);
         fu << s << " " << u1(0.5, s) << endl;
